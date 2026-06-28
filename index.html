@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BizInsight | Enterprise Business Intelligence Dashboard</title>
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- React and React DOM CDN (Production Build for performance) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- Babel Standalone (for in-browser JSX compilation) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script>
+        Babel.registerPreset('react-classic', {
+            presets: [
+                [Babel.availablePresets['react'], { runtime: 'classic' }]
+            ]
+        });
+    </script>
+</head>
+<body data-theme="dark">
+    <!-- Mounting point for React App -->
+    <div id="root"></div>
+
+    <!-- Application Script (compiled via Babel with localStorage caching) -->
+    <script>
+        async function loadAndExecuteApp() {
+            try {
+                // Fetch the original app.js source code
+                const response = await fetch('app.js');
+                if (!response.ok) throw new Error('Failed to fetch app.js');
+                const sourceCode = await response.text();
+                
+                // Simple hash helper to detect changes in app.js
+                let hash = 0;
+                for (let i = 0; i < sourceCode.length; i++) {
+                    const char = sourceCode.charCodeAt(i);
+                    hash = ((hash << 5) - hash) + char;
+                    hash |= 0; // Convert to 32bit integer
+                }
+                const cacheKey = 'bizinsight_compiled_js';
+                const hashKey = 'bizinsight_source_hash';
+                
+                const cachedCode = localStorage.getItem(cacheKey);
+                const cachedHash = localStorage.getItem(hashKey);
+                
+                let compiledCode;
+                if (cachedCode && cachedHash === String(hash)) {
+                    compiledCode = cachedCode;
+                    console.log('BizInsight: Loaded compiled app.js from cache (instant).');
+                } else {
+                    console.time('BizInsight: Babel compilation time');
+                    compiledCode = Babel.transform(sourceCode, {
+                        presets: ['react-classic']
+                    }).code;
+                    console.timeEnd('BizInsight: Babel compilation time');
+                    
+                    try {
+                        localStorage.setItem(cacheKey, compiledCode);
+                        localStorage.setItem(hashKey, String(hash));
+                    } catch (e) {
+                        console.warn('Storage quota exceeded, unable to cache compiled JS.');
+                    }
+                }
+                
+                // Execute the compiled JS code
+                const script = document.createElement('script');
+                script.text = compiledCode;
+                document.body.appendChild(script);
+            } catch (error) {
+                console.error('Failed to load compiled application:', error);
+                // Fallback to standard Babel compilation in case of errors
+                const script = document.createElement('script');
+                script.type = 'text/babel';
+                script.src = 'app.js';
+                script.setAttribute('data-presets', 'react-classic');
+                document.body.appendChild(script);
+            }
+        }
+        window.addEventListener('DOMContentLoaded', loadAndExecuteApp);
+    </script>
+</body>
+</html>
